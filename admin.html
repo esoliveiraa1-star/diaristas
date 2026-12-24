@@ -18,7 +18,7 @@ th,td{text-align:left;padding:7px;border-bottom:1px solid #8885}
 <h2>Usuários</h2><table id="us"></table>
 </div>
 <script>
-var URL_LOGIN="https://script.google.com/macros/s/AKfycbyiywlQYKYcmfvA-PnxWOY-ZhhW09tofxlvKxtconl6gIvotnhWOATS4FAFfi3SuOht/exec";
+var URL_LOGIN="https://script.google.com/macros/s/AKfycbzSYB9E3fJe_uQSYOsb69vYq_8zohCnvtgK8A3JveRuLzIZXs1Az6hXxZIKOaNQuZlXrg/exec";
 var $=function(i){return document.getElementById(i)},cred,dados;
 async function chamar(d){return (await fetch(URL_LOGIN,{method:'POST',body:JSON.stringify(d)})).json()}
 function tabela(el,cab,linhas){el.textContent='';[cab].concat(linhas).forEach(function(l,i){var tr=el.insertRow();l.forEach(function(v){var c=document.createElement(i?'td':'th');c.textContent=v;tr.appendChild(c)})})}
