@@ -763,7 +763,7 @@ function baixarPdf(){
   try{var doc=buildPdf(window.jspdf.jsPDF,LOGO_B64,dados());salvar(doc.output('blob'),nomeArquivo('pdf'))}catch(e){msg('Erro ao gerar o PDF',true)}
 }
 
-var ENVIO_URL='https://script.google.com/macros/s/AKfycbzSYB9E3fJe_uQSYOsb69vYq_8zohCnvtgK8A3JveRuLzIZXs1Az6hXxZIKOaNQuZlXrg/exec';
+var ENVIO_URL='https://script.google.com/macros/s/AKfycbyAKA3ACuFW28W8aJh03mAqDXc4dq6Tt9D9zP1n8SX_IAyzVau3W-UoXvDJDmM9mnABcw/exec';
 var pinMem='';
 function getPin(){try{return localStorage.getItem('diaristas_pin')||pinMem}catch(e){return pinMem}}
 function setPin(v){pinMem=v;try{if(v)localStorage.setItem('diaristas_pin',v);else localStorage.removeItem('diaristas_pin')}catch(e){}}
@@ -836,6 +836,7 @@ function init(){
 init();
 })();
 </script>
+<style>[hidden]{display:none!important}</style>
 <div id="login" style="position:fixed;inset:0;z-index:20;background:var(--bg);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:16px">
 <form id="lform" class="row" style="width:100%;max-width:340px">
 <h2>Entrar</h2>
@@ -845,32 +846,78 @@ init();
 <button class="b pri" id="lbtn">Entrar</button>
 </form>
 </div>
+<div id="perfis" hidden style="max-width:400px;margin:0 auto;padding:16px" class="row">
+<h2>Escolha o perfil</h2>
+<button class="b pri" id="pcad" type="button">Cadastro</button>
+<button class="b pri" id="padm" type="button" hidden>Administrador</button>
+<button class="b" id="sair" type="button">Sair</button>
+</div>
+<div id="painel" hidden style="max-width:640px;margin:0 auto;padding:16px" class="row">
+<button class="b vp" type="button">Voltar aos perfis</button>
+<h2>Visualização de logs</h2>
+<div class="f"><label for="dia">Data</label><input id="dia" type="date"></div>
+<button class="b" id="att" type="button">Atualizar</button>
+<p id="res" role="status"></p>
+<div style="overflow-x:auto"><table id="tl" style="width:100%;text-align:left"></table></div>
+<h2>Usuários</h2>
+<div style="overflow-x:auto"><table id="tu" style="width:100%;text-align:left"></table></div>
+</div>
 <script>
 (function(){
-var URL_LOGIN='https://script.google.com/macros/s/AKfycbzSYB9E3fJe_uQSYOsb69vYq_8zohCnvtgK8A3JveRuLzIZXs1Az6hXxZIKOaNQuZlXrg/exec';
+var URL_LOGIN='COLE_AQUI_A_URL_DO_APPS_SCRIPT';
 var K='diaristas_sessao',DIAS=7;
 var el=function(i){return document.getElementById(i)};
 var main=document.querySelector('main');
 function ler(){try{return JSON.parse(localStorage.getItem(K))}catch(e){return null}}
 function gravar(s){try{if(s)localStorage.setItem(K,JSON.stringify(s));else localStorage.removeItem(K)}catch(e){}}
-function tela(aberto){el('login').style.display=aberto?'none':'flex';main.inert=!aberto;el('sair').hidden=!aberto}
+var sessao=null,dados=null;
+function mostrar(t){
+  el('login').style.display=t==='login'?'flex':'none';
+  el('perfis').hidden=t!=='perfis';el('painel').hidden=t!=='painel';
+  main.hidden=t!=='cadastro';
+  if(t==='perfis')el('padm').hidden=!(sessao&&sessao.adm);
+  window.scrollTo(0,0);
+}
 async function chamar(d){var r=await fetch(URL_LOGIN,{method:'POST',body:JSON.stringify(d)});return r.json()}
-var b=document.createElement('button');b.id='sair';b.type='button';b.className='b';b.textContent='Sair';
-b.onclick=function(){gravar(null);el('ls').value='';tela(false)};main.appendChild(b);
+main.insertAdjacentHTML('afterbegin','<button class="b vp" type="button">Voltar aos perfis</button>');
+document.querySelectorAll('.vp').forEach(function(b){b.onclick=function(){mostrar('perfis')}});
+el('sair').onclick=function(){gravar(null);sessao=null;dados=null;el('tl').textContent='';el('tu').textContent='';el('ls').value='';mostrar('login')};
+el('pcad').onclick=function(){mostrar('cadastro')};
+function tabela(t,cab,ls){t.textContent='';[cab].concat(ls).forEach(function(l,i){var tr=t.insertRow();l.forEach(function(v){var c=document.createElement(i?'td':'th');c.textContent=v;c.style.padding='6px';tr.appendChild(c)})})}
+function desenhar(){
+  if(!dados)return;
+  var d=el('dia').value.split('-').reverse().join('/');
+  var l=dados.log.filter(function(x){return x[0]===d});
+  el('res').textContent=l.length+' registro(s) nesta data.';
+  tabela(el('tl'),['Hora','Usuário','Evento'],l.map(function(x){return x.slice(1,4)}));
+  tabela(el('tu'),['Usuário','Ativo'],dados.usuarios);
+}
+async function carregar(){
+  el('res').textContent='Carregando...';
+  try{
+    var j=await chamar({acao:'adm',usuario:sessao.u,token:sessao.t});
+    if(!j.ok){el('res').textContent='Acesso não autorizado.';return}
+    dados=j;desenhar();
+  }catch(e){el('res').textContent='Não foi possível carregar. Verifique a internet.'}
+}
+el('dia').value=new Date().toLocaleDateString('en-CA');
+el('dia').onchange=desenhar;el('att').onclick=carregar;
+el('padm').onclick=function(){mostrar('painel');carregar()};
 el('lform').onsubmit=async function(ev){
   ev.preventDefault();el('lerr').textContent='';el('lbtn').disabled=true;
   var u=el('lu').value.trim().toLowerCase();
   try{
     var j=await chamar({usuario:u,senha:el('ls').value});
-    if(j.ok){gravar({u:u,t:j.token,v:Date.now()});el('ls').value='';tela(true)}
+    if(j.ok){sessao={u:u,t:j.token,adm:!!j.adm,v:Date.now()};gravar(sessao);el('ls').value='';mostrar('perfis')}
     else el('lerr').textContent=j.erro==='bloqueado'?'Muitas tentativas. Aguarde 10 minutos.':'Usuário ou senha inválidos.';
   }catch(e){el('lerr').textContent='Sem conexão. O primeiro acesso precisa de internet.'}
   el('lbtn').disabled=false;
 };
 var s=ler();
-tela(!!s&&Date.now()-s.v<DIAS*864e5);
-if(s&&navigator.onLine)chamar({usuario:s.u,token:s.t}).then(function(j){
-  if(j.ok){s.v=Date.now();gravar(s);tela(true)}else if(j.erro==='invalido'){gravar(null);tela(false)}
+if(s&&Date.now()-s.v<DIAS*864e5){sessao=s;mostrar('perfis')}else mostrar('login');
+if(s&&navigator.onLine)chamar({usuario:s.u,token:s.t}).then(function(r){
+  if(r.ok){s.v=Date.now();s.adm=!!r.adm;sessao=s;gravar(s);if(el('login').style.display!=='none')mostrar('perfis');else el('padm').hidden=!s.adm}
+  else if(r.erro==='invalido'){gravar(null);sessao=null;mostrar('login')}
 }).catch(function(){});
 })();
 </script>
