@@ -836,5 +836,43 @@ function init(){
 init();
 })();
 </script>
+<div id="login" style="position:fixed;inset:0;z-index:20;background:var(--bg);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:16px">
+<form id="lform" class="row" style="width:100%;max-width:340px">
+<h2>Entrar</h2>
+<div class="f"><label for="lu">Usuário</label><input id="lu" type="text" autocomplete="username" autocapitalize="none" required></div>
+<div class="f"><label for="ls">Senha</label><input id="ls" type="password" autocomplete="current-password" required></div>
+<div class="err" id="lerr" role="alert"></div>
+<button class="b pri" id="lbtn">Entrar</button>
+</form>
+</div>
+<script>
+(function(){
+var URL_LOGIN='COLE_AQUI_A_URL_DO_APPS_SCRIPT';
+var K='diaristas_sessao',DIAS=7;
+var el=function(i){return document.getElementById(i)};
+var main=document.querySelector('main');
+function ler(){try{return JSON.parse(localStorage.getItem(K))}catch(e){return null}}
+function gravar(s){try{if(s)localStorage.setItem(K,JSON.stringify(s));else localStorage.removeItem(K)}catch(e){}}
+function tela(aberto){el('login').style.display=aberto?'none':'flex';main.inert=!aberto;el('sair').hidden=!aberto}
+async function chamar(d){var r=await fetch(URL_LOGIN,{method:'POST',body:JSON.stringify(d)});return r.json()}
+var b=document.createElement('button');b.id='sair';b.type='button';b.className='b';b.textContent='Sair';
+b.onclick=function(){gravar(null);el('ls').value='';tela(false)};main.appendChild(b);
+el('lform').onsubmit=async function(ev){
+  ev.preventDefault();el('lerr').textContent='';el('lbtn').disabled=true;
+  var u=el('lu').value.trim().toLowerCase();
+  try{
+    var j=await chamar({usuario:u,senha:el('ls').value});
+    if(j.ok){gravar({u:u,t:j.token,v:Date.now()});el('ls').value='';tela(true)}
+    else el('lerr').textContent=j.erro==='bloqueado'?'Muitas tentativas. Aguarde 10 minutos.':'Usuário ou senha inválidos.';
+  }catch(e){el('lerr').textContent='Sem conexão. O primeiro acesso precisa de internet.'}
+  el('lbtn').disabled=false;
+};
+var s=ler();
+tela(!!s&&Date.now()-s.v<DIAS*864e5);
+if(s&&navigator.onLine)chamar({usuario:s.u,token:s.t}).then(function(j){
+  if(j.ok){s.v=Date.now();gravar(s);tela(true)}else if(j.erro==='invalido'){gravar(null);tela(false)}
+}).catch(function(){});
+})();
+</script>
 </body>
 </html>
